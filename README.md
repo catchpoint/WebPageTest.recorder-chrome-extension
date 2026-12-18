@@ -16,6 +16,12 @@ Now you can directly replay your recording using Webpagetest (Chrome 112 onwards
 
 ![How to use the recorder replay UI](/assets/video/replay-ui.gif)
 
+The Replay UI submits the test through the Catchpoint REST API (`POST /v4.0/webpagetest/test`):
+
+- Enter your Catchpoint API key (sent as `Authorization: Bearer <key>`; it is not stored).
+- Pick the number of runs and whether to include a repeat view. Tests run on Desktop Chrome with its default connection, from your account's default location.
+- After submitting, the extension shows the Catchpoint test ID.
+
 ---
 
 **NOTE**
@@ -68,7 +74,9 @@ Now you have successfully generated a Webpagetest Custom Script using WEBPAGETES
 2. Visit chrome://extensions
 3. Enable "Developer mode" via toggle switch in upper right corner
 4. Click "Load unpacked" button in upper left corner
-5. Select the `build` directory produced by `npm run build`
+5. Select the `dist` directory produced by `npm run build`
+
+`npm run build:internal` produces an internal build (named "... (Internal)") with an environment dropdown in the Replay UI and host permissions for the Catchpoint staging and QA APIs. Never upload the internal build to the Chrome Web Store; store packages come from `npm run build`.
 
 ## Currently Supported Recorder Commands
 

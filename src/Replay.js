@@ -3,20 +3,27 @@
 // or have a different workflow around the events.
 /* eslint-disable no-undef */
 
+import {
+  ENVIRONMENTS,
+  DEFAULT_ENVIRONMENT,
+  DEFAULT_DEVICE_TYPE_ID,
+  submitScriptedTest,
+  firstNavigateUrl,
+} from "./catchpointApi.js";
+import { ENABLE_ENV_SWITCH } from "./buildConfig.js";
+
+const API_KEY_DOCS_URL = "https://docs.webpagetest.org/api/keys/";
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  if (typeof request !== "string") {
+    return;
+  }
   localStorage.setItem("recording", request);
   main();
 });
 
-function startSpinner() {
-  document.getElementById("GO").classList.add("rotate");
-}
-
-function stopSpinner() {
-  document.getElementById("GO").classList.remove("rotate");
-}
-
-function showAlert() {
+function showAlert(message) {
+  document.querySelector(".alertText").textContent = message;
   document.querySelector(".alertBox").style.display = "block";
 }
 
@@ -24,75 +31,21 @@ function hideAlert() {
   document.querySelector(".alertBox").style.display = "none";
 }
 
+function currentEnvironment() {
+  if (!ENABLE_ENV_SWITCH) {
+    return DEFAULT_ENVIRONMENT;
+  }
+  const saved = localStorage.getItem("environment");
+  return ENVIRONMENTS[saved] ? saved : DEFAULT_ENVIRONMENT;
+}
+
 const initHTML = document.body.innerHTML;
-let testResults;
-let testId;
 
 async function main() {
-  // fetching locations
+  const recording = localStorage.getItem("recording");
+  const testId = localStorage.getItem("testId");
 
-  async function fetchLocations() {
-    const res = await fetch("https://www.webpagetest.org/getLocations.php?f=json&k=a");
-    let { data } = await res.json();
-
-    let locations = generateLocationOptions(data);
-
-    locations.forEach((loc) => {
-      const formLabel = document.createElement("optgroup");
-      formLabel.label = loc.label.text;
-      formLabel.classList.add(loc.label.text.split(" ")[0].split(",")[0]);
-      document.querySelector(".locationSelect").appendChild(formLabel);
-      loc.options.forEach((opt) => {
-        const formOption = document.createElement("option");
-        formOption.value = opt.value;
-        formOption.innerHTML = opt.text.text;
-        document
-          .querySelector(`.${loc.label.text.split(" ")[0].split(",")[0]}`)
-          .appendChild(formOption);
-      });
-    });
-  }
-
-  const generateLocationOptions = (allLocations) => {
-    allLocations = Object.values(allLocations);
-
-    let options = [];
-    for (let i = 0; i < allLocations.length; i++) {
-      const browsers = allLocations[i].Browsers.split(",");
-      let browserOptions = [];
-      for (let j = 0; j < browsers.length; j++) {
-        let optionsObject = {
-          text: {
-            type: "plain_text",
-            text: browsers[j],
-            emoji: true,
-          },
-          value: allLocations[i].location + ":" + browsers[j],
-        };
-        browserOptions.push(optionsObject);
-      }
-      let locationOptionObject = {
-        label: {
-          type: "plain_text",
-          text: allLocations[i].Label,
-        },
-        options: browserOptions,
-      };
-
-      options.push(locationOptionObject);
-    }
-
-    return options;
-  };
-
-  let recording = localStorage.getItem("recording");
-
-  //encoding recording
-  recording = encodeURIComponent(recording);
-
-  // Dummy auth flow for testing purposes.
-  const token = localStorage.getItem("token");
-  if (!token) {
+  if (!testId) {
     document.body.innerHTML = `
     <head>
     <title>webpagetest Recorder UI</title>
@@ -296,58 +249,32 @@ async function main() {
     </a>
   </div>
   <form>
+    <div class="fieldRow ${ENABLE_ENV_SWITCH ? "" : "hide"}">
+      <label for="environment" style="color: #fff">Environment: </label>
+      <select name="environment" id="environment"></select>
+    </div>
     <input
       class="input_api"
       type="password"
       name="apiKey"
       id="apiKey"
-      placeholder="Enter webpagetest API KEY..."
+      placeholder="Enter Catchpoint API key..."
       required="true"
     />
     <label class="alertBox">
       <input type="checkbox" class="alertCheckbox" autocomplete="off" />
       <div class="alert error">
-        <span class="alertText">API Key Invalid OR Expired</span>
+        <span class="alertText"></span>
       </div>
     </label>
     <div class="subhead">
       <p>
         Don't have one? Get it from
-        <a href="https://docs.webpagetest.org/api/keys/" target="_blank">here</a>
+        <a href="${API_KEY_DOCS_URL}" target="_blank">here</a>
       </p>
     </div>
 
     <div class="advanced_settings-container">
-      <div class="fieldRow">
-        <label for="lang" style="color: #fff">Locations: </label>
-        <select name="location" id="location" class="locationSelect">
-          <option value="Dulles:Chrome" selected>Dulles:Chrome</option>
-        </select>
-      </div>
-
-      <div class="fieldRow">
-        <label for="lang" style="color: #fff">Connectivity: </label>
-
-        <select name="connectivity" id="connectivity" class="connectivitySelect">
-          <option value="DSL" selected>
-            DSL - 1.5 Mbps down, 384 Kbps up, 50 ms first-hop RTT
-          </option>
-          <option value="Cable">Cable - 5 Mbps down, 1 Mbps up, 28ms first-hop RTT</option>
-          <option value="FIOS">FIOS - 20 Mbps down, 5 Mbps up, 4 ms first-hop RTT</option>
-          <option value="Dial">Dial - 49 Kbps down, 30 Kbps up, 120 ms first-hop RTT</option>
-          <option value="Edge">Edge - 240 Kbps down, 200 Kbps up, 840 ms first-hop RTT</option>
-          <option value="2G">2G - 280 Kbps down, 256 Kbps up, 800 ms first-hop RTT</option>
-          <option value="3GSlow">3GSlow - 400 Kbps down and up, 400 ms first-hop RTT</option>
-          <option value="3G">3G - 1.6 Mbps down, 768 Kbps up, 300 ms first-hop RTT</option>
-          <option value="3GFast">
-            3GFast - 1.6 Mbps down, 768 Kbps up, 150 ms first-hop RTT
-          </option>
-          <option value="4G">4G - 9 Mbps down and up, 170 ms first-hop RTT</option>
-          <option value="LTE">LTE - 12 Mbps down and up, 70 ms first-hop RTT</option>
-          <option value="Native">Native - No synthetic traffic shaping applied</option>
-        </select>
-      </div>
-
       <div class="fieldRow">
         <label for="lang" style="color: #fff">Runs: </label>
         <select name="runs" id="runs" class="connectivitySelect">
@@ -381,49 +308,49 @@ async function main() {
   </body>
         `;
 
-    fetchLocations();
+    const environmentSelect = document.getElementById("environment");
+    const apiKeyInput = document.getElementById("apiKey");
 
-    let fvCheck = false;
+    Object.entries(ENVIRONMENTS).forEach(([key, env]) => {
+      environmentSelect.appendChild(new Option(env.label, key));
+    });
+    environmentSelect.value = currentEnvironment();
 
-    document.querySelector("#repeatView").addEventListener("click", () => {
-      fvCheck = !fvCheck;
+    environmentSelect.addEventListener("change", () => {
+      localStorage.setItem("environment", environmentSelect.value);
     });
 
     document.querySelector("form").onsubmit = (event) => {
       event.preventDefault();
 
-      const apiKey = document.getElementById("apiKey").value;
-      const location = document.getElementById("location").value;
-      const connectivity = document.getElementById("connectivity").value;
-      const runs = document.getElementById("runs").value;
+      const apiKey = apiKeyInput.value.trim();
+      const url = firstNavigateUrl(recording);
+
+      hideAlert();
+      if (!url) {
+        showAlert("The recording has no navigate step, so there is no URL to test.");
+        return;
+      }
+
+      const test = {
+        url,
+        deviceType: DEFAULT_DEVICE_TYPE_ID,
+        runs: Number(document.getElementById("runs").value),
+        firstViewOnly: !document.getElementById("repeatView").checked,
+        notes: "Submitted from the WebPageTest Recorder Extension",
+        script: { body: recording },
+      };
 
       showSpinner();
-      hideAlert();
-
-      const url = `https://www.webpagetest.org/runtest.php?f=json&label=Recorder&nbsp;Extention&script=${recording}&fvonly=${
-        fvCheck ? 0 : 1
-      }&location=${location}.${connectivity}&runs=${runs}`;
 
       (async () => {
         try {
-          const data = await fetch(url, {
-            method: "POST",
-            headers: {
-              "X-WPT-API-KEY": apiKey,
-              "User-Agent": "WebpagetestRecorderExtension/v1.1.3",
-            },
-          });
-          localStorage.setItem("token", "token");
-
-          const testResults = await data.json();
-
-          if (testResults && testResults.data) {
-            testId = testResults.data.testId;
-          }
+          const id = await submitScriptedTest(currentEnvironment(), apiKey, test);
+          localStorage.setItem("testId", String(id));
           main();
         } catch (err) {
           hideSpinner();
-          showAlert();
+          showAlert(err.message || "Could not reach the Catchpoint API.");
         }
       })();
     };
@@ -431,18 +358,26 @@ async function main() {
   }
 
   document.body.innerHTML = initHTML;
+  document.getElementById("testId").textContent = testId;
+
+  document.getElementById("copyTestId").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(testId);
+    } catch {
+      // The Recorder view is an iframe in DevTools, where the async clipboard API can be blocked.
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("testId"));
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      document.execCommand("copy");
+    }
+    document.getElementById("copyTestId").textContent = "Copied";
+  });
+
   document.getElementById("newTest").addEventListener("click", () => {
-    localStorage.removeItem("token");
+    localStorage.removeItem("testId");
     main();
   });
-
-  document.getElementById("testResults").addEventListener("click", () => {
-    window.open(`https://www.webpagetest.org/result/${testId}`, "_blank");
-  });
-
-  if (!testId) {
-    document.getElementById("testResults").style.display = "none";
-  }
 
   function showSpinner() {
     document.querySelector(".start_test").innerHTML = `Start Test &nbsp;&nbsp;&nbsp;

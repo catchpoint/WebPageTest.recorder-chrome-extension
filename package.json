@@ -1,9 +1,10 @@
 {
   "name": "webpagetest-recorder-extension",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "description": "An extension for Chrome Recorder to export a recorder session as a WebPageTest Custom Script",
   "scripts": {
-    "build": "node preprocessExtension && rollup --config rollup.config.js"
+    "build": "node preprocessExtension && rollup --config rollup.config.js",
+    "build:internal": "node preprocessExtension --internal && rollup --config rollup.config.js"
   },
   "type": "module",
   "repository": {
@@ -27,7 +28,7 @@
     "webpagetest-chrome-recorder": "^1.7.1"
   },
   "devDependencies": {
-    "@rollup/plugin-node-resolve": "^15.0.1",
+    "@rollup/plugin-node-resolve": "^16.1.0",
     "rollup": "^3.29.4"
   }
 }

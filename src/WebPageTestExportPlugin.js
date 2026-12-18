@@ -4,16 +4,22 @@ let view;
 let latestRecording;
 
 /* eslint-disable no-undef */
+const pluginName = chrome.runtime.getManifest().name.endsWith("(Internal)")
+  ? "WebPageTest (Internal)"
+  : "WebPageTest";
+
 if (chrome.devtools) {
   (async () => {
     view = await chrome.devtools.recorder.createView(
-      /* name= */ "WebPageTest",
+      /* name= */ pluginName,
       /* pagePath= */ "Replay.html"
     );
 
     view.onShown.addListener(() => {
       // Recorder has shown the view. Send additional data to the view if needed.
-      chrome.runtime.sendMessage(latestRecording);
+      if (latestRecording) {
+        chrome.runtime.sendMessage(latestRecording);
+      }
     });
 
     view.onHidden.addListener(() => {
@@ -30,9 +36,12 @@ export class RecorderPlugin {
   }
 
   replay(recording) {
-    (async () => {
-      latestRecording = await WPTStringifyChromeRecording(recording);
-    })();
+    // show() only works while Recorder is handling the Replay click, so it can't wait for the conversion.
+    latestRecording = null;
+    WPTStringifyChromeRecording(recording).then((script) => {
+      latestRecording = script;
+      chrome.runtime.sendMessage(script);
+    });
     view.show();
   }
 }
@@ -41,7 +50,7 @@ export class RecorderPlugin {
 if (chrome.devtools) {
   chrome.devtools.recorder.registerRecorderExtensionPlugin(
     new RecorderPlugin(),
-    /* name=*/ "WebPageTest",
+    /* name=*/ pluginName,
     /* mediaType=*/ "text/plain"
   );
 }

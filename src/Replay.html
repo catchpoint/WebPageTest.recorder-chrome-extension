@@ -27,6 +27,26 @@
       margin-bottom: 30px;
     }
 
+    .test_submitted {
+      color: #fff;
+      font-size: 18px;
+      text-align: center;
+    }
+
+    .test_submitted #testId {
+      font-family: monospace;
+      font-weight: bold;
+      margin: 0 10px;
+    }
+
+    .copy_button {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background-color: #f9d856;
+      cursor: pointer;
+    }
+
     .button {
       padding: 30px;
       border: none;
@@ -49,8 +69,9 @@
 </head>
 <body>
   <div class="main">
-    <div class="test_results">
-      <button class="button" id="testResults">Check Your Test Results</button>
+    <div class="test_results test_submitted">
+      Test submitted. Test ID:<span id="testId"></span>
+      <button class="copy_button" id="copyTestId">Copy</button>
     </div>
     <div class="test_results">
       <button class="button" id="newTest">Run a New Test?</button>
